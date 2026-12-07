@@ -1,0 +1,23 @@
+{
+  "name": "circularpack-blockchain",
+  "private": true,
+  "version": "0.1.0",
+  "description": "CircularPack Escrow smart contracts (Hardhat 3, viem)",
+  "type": "module",
+  "scripts": {
+    "compile": "hardhat build",
+    "test": "hardhat test",
+    "node": "hardhat node",
+    "seed": "hardhat run scripts/seed.ts --network localhost",
+    "demo": "hardhat run scripts/demo.ts --network localhost"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-ignition": "^3.1.10",
+    "@nomicfoundation/hardhat-toolbox-viem": "^5.0.7",
+    "@openzeppelin/contracts": "^5.6.1",
+    "@types/node": "^22.8.5",
+    "hardhat": "^3.23.0",
+    "typescript": "~6.0.3",
+    "viem": "^2.58.8"
+  }
+}
