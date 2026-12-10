@@ -9,9 +9,7 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 /// @title CircularPackEscrow
 /// @notice Tracks custody of reusable pallets between organisations and holds
 ///         a token deposit while a pallet is held by a non-owner.
-/// @dev The interface is defined in docs/smart-contract-api.md. Organisations,
-///      pallets, transfers, acceptance and cancellation are implemented.
-///      Disputes (openDispute, resolveDispute, getDispute) are not implemented yet.
+/// @dev The interface is defined in docs/smart-contract-api.md.
 contract CircularPackEscrow is AccessControl, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -117,6 +115,25 @@ contract CircularPackEscrow is AccessControl, ReentrancyGuard {
         address indexed sender
     );
 
+    event DisputeOpened(
+        uint256 indexed disputeId,
+        uint256 indexed transferId,
+        uint256 indexed palletId,
+        address reporter,
+        DisputeReason reason,
+        bytes32 evidenceHash
+    );
+
+    /// @param amountRefunded Returned to the depositor; non-zero only for ForfeitToOwner.
+    event DisputeResolved(
+        uint256 indexed disputeId,
+        uint256 indexed transferId,
+        uint256 indexed palletId,
+        Outcome outcome,
+        uint256 amountToOwner,
+        uint256 amountRefunded
+    );
+
     // --------------------------------------------------------------- Errors
 
     error ZeroAddress();
@@ -136,6 +153,11 @@ contract CircularPackEscrow is AccessControl, ReentrancyGuard {
     error NotSender(uint256 transferId, address caller);
     error TransferNotPending(uint256 transferId, TransferStatus status);
     error EmptyBatch();
+
+    error DisputeNotFound(uint256 disputeId);
+    error DisputeNotOpen(uint256 disputeId);
+    error UnexpectedAmount(uint256 amount);
+    error AmountExceedsDeposit(uint256 amount, uint256 locked);
 
     // ------------------------------------------------------------ Constants
 
@@ -282,6 +304,118 @@ contract CircularPackEscrow is AccessControl, ReentrancyGuard {
         emit TransferCancelled(transferId, transfer.palletId, msg.sender);
     }
 
+    /// @notice Opens a dispute on a Pending transfer addressed to the caller.
+    ///         The transfer and pallet become Disputed, which blocks accept and
+    ///         cancel and so freezes any deposit locked on the pallet.
+    /// @param evidenceHash Optional hash of off-chain evidence; zero if none.
+    function openDispute(
+        uint256 transferId,
+        DisputeReason reason,
+        bytes32 evidenceHash
+    ) external returns (uint256 disputeId) {
+        Transfer storage transfer = _transfers[transferId];
+        if (transfer.id == 0) revert TransferNotFound(transferId);
+        if (transfer.receiver != msg.sender) revert NotReceiver(transferId, msg.sender);
+        if (transfer.status != TransferStatus.Pending) {
+            revert TransferNotPending(transferId, transfer.status);
+        }
+
+        disputeId = ++disputeCount;
+        _disputes[disputeId] = Dispute({
+            id: disputeId,
+            palletId: transfer.palletId,
+            transferId: transferId,
+            reporter: msg.sender,
+            reason: reason,
+            evidenceHash: evidenceHash,
+            status: DisputeStatus.Open,
+            outcome: Outcome.ReturnToSender, // placeholder until resolved
+            amountToOwner: 0
+        });
+        disputeOfTransfer[transferId] = disputeId;
+        transfer.status = TransferStatus.Disputed;
+        _pallets[transfer.palletId].status = PalletStatus.Disputed;
+
+        emit DisputeOpened(
+            disputeId,
+            transferId,
+            transfer.palletId,
+            msg.sender,
+            reason,
+            evidenceHash
+        );
+    }
+
+    // ------------------------------------------------------ Dispute Resolver
+
+    /// @notice Resolves an Open dispute.
+    /// @param amountToOwner Used only with ForfeitToOwner: the part of the
+    ///        locked deposit paid to the pallet's owner. Must be 0 otherwise.
+    function resolveDispute(
+        uint256 disputeId,
+        Outcome outcome,
+        uint256 amountToOwner
+    ) external onlyRole(RESOLVER_ROLE) nonReentrant {
+        Dispute storage dispute = _disputes[disputeId];
+        if (dispute.id == 0) revert DisputeNotFound(disputeId);
+        if (dispute.status != DisputeStatus.Open) revert DisputeNotOpen(disputeId);
+        if (outcome != Outcome.ForfeitToOwner && amountToOwner != 0) {
+            revert UnexpectedAmount(amountToOwner);
+        }
+
+        Transfer storage transfer = _transfers[dispute.transferId];
+        Pallet storage pallet = _pallets[dispute.palletId];
+        address depositor = pallet.depositor;
+        uint256 refund = 0;
+
+        dispute.status = DisputeStatus.Resolved;
+        dispute.outcome = outcome;
+        dispute.amountToOwner = amountToOwner;
+
+        if (outcome == Outcome.ReturnToSender) {
+            // Custody and deposit stay with the sender.
+            transfer.status = TransferStatus.Cancelled;
+            _releasePallet(pallet);
+        } else if (outcome == Outcome.Reopen) {
+            // The receiver can accept normally again, or dispute again.
+            transfer.status = TransferStatus.Pending;
+            pallet.status = PalletStatus.InTransfer;
+        } else {
+            // ForfeitToOwner: the pallet is written off.
+            uint256 locked = pallet.depositAmount;
+            if (amountToOwner > locked) revert AmountExceedsDeposit(amountToOwner, locked);
+            refund = locked - amountToOwner;
+
+            if (locked > 0) {
+                lockedBy[depositor] -= locked;
+                totalLocked -= locked;
+            }
+            pallet.depositor = address(0);
+            pallet.depositAmount = 0;
+            pallet.custodian = pallet.owner;
+            pallet.status = PalletStatus.Retired;
+            transfer.status = TransferStatus.Cancelled;
+            delete activeTransferOf[pallet.id];
+        }
+
+        emit DisputeResolved(
+            disputeId,
+            transfer.id,
+            pallet.id,
+            outcome,
+            amountToOwner,
+            refund
+        );
+
+        // Interactions. Both amounts are 0 unless the outcome is ForfeitToOwner.
+        if (amountToOwner > 0) {
+            token.safeTransfer(pallet.owner, amountToOwner);
+        }
+        if (refund > 0) {
+            token.safeTransfer(depositor, refund);
+        }
+    }
+
     // ---------------------------------------------------------------- Views
 
     function getPallet(uint256 palletId) external view returns (Pallet memory) {
@@ -294,6 +428,12 @@ contract CircularPackEscrow is AccessControl, ReentrancyGuard {
         Transfer storage transfer = _transfers[transferId];
         if (transfer.id == 0) revert TransferNotFound(transferId);
         return transfer;
+    }
+
+    function getDispute(uint256 disputeId) external view returns (Dispute memory) {
+        Dispute storage dispute = _disputes[disputeId];
+        if (dispute.id == 0) revert DisputeNotFound(disputeId);
+        return dispute;
     }
 
     /// @notice All registered pallet IDs, in registration order.

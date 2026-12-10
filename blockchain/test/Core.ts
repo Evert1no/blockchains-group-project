@@ -34,6 +34,8 @@ describe("CircularPackEscrow core", async function () {
     seeded,
     snapshot,
     assertInvariants,
+    assertUnchanged,
+    scenario,
     dispatch,
     approve,
     deliver,
@@ -41,37 +43,6 @@ describe("CircularPackEscrow core", async function () {
 
   const { revertWithCustomError, revertWithCustomErrorWithArgs, emitWithArgs } =
     viem.assertions;
-
-  type Contracts = Awaited<ReturnType<typeof deployed>>;
-
-  /**
-   * A test that starts from a fixture and checks the accounting invariants
-   * when it ends, so that they hold after every scenario.
-   */
-  function scenario(
-    name: string,
-    fixture: () => Promise<Contracts>,
-    body: (contracts: Contracts) => Promise<void>,
-    options: { skipInvariants?: boolean } = {},
-  ) {
-    it(name, async function () {
-      const contracts = await networkHelpers.loadFixture(fixture);
-      await body(contracts);
-      if (!options.skipInvariants) {
-        await assertInvariants(contracts);
-      }
-    });
-  }
-
-  /** Asserts that a failing call left wallets, deposits, pallets and transfers untouched. */
-  async function assertUnchanged(
-    contracts: Contracts,
-    action: () => Promise<void>,
-  ) {
-    const before = await snapshot(contracts);
-    await action();
-    assert.deepEqual(await snapshot(contracts), before);
-  }
 
   // ------------------------------------------------------------ Deployment
 
