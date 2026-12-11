@@ -1,5 +1,7 @@
 # CircularPack Escrow
 
+Documentation (architecture, design decisions, flows, contract reference, testing): [docs/](docs/README.md).
+
 ## Requirements
 
 - Node.js 22.10 or newer
