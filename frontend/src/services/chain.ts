@@ -7,18 +7,13 @@ import {
 import { mnemonicToAccount } from 'viem/accounts'
 import { hardhat } from 'viem/chains'
 
-// The frontend only ever talks to the local Hardhat chain (chain ID 31337).
-// The demo accounts are Hardhat's publicly known development keys and must
-// never be connected to any other network.
 export const LOCAL_RPC_URL = 'http://127.0.0.1:8545'
 export const LOCAL_CHAIN = hardhat
 export const LOCAL_CHAIN_ID = 31337
 
-/** Hardhat's public test mnemonic. Every key derived from it is public. */
 const HARDHAT_TEST_MNEMONIC =
   'test test test test test test test test test test test junk'
 
-/** True only for plain-HTTP URLs that point at this machine. */
 export function isLocalRpcUrl(url: string): boolean {
   try {
     const { protocol, hostname } = new URL(url)
@@ -48,7 +43,6 @@ export const publicClient = createPublicClient({
 export type AccountKind = 'admin' | 'organisation' | 'resolver'
 
 export interface DemoAccount {
-  /** Hardhat account index (specification Section 2). */
   index: number
   role: string
   short: string
@@ -67,7 +61,6 @@ const ROLES: Omit<DemoAccount, 'address'>[] = [
 const localAccount = (index: number) =>
   mnemonicToAccount(HARDHAT_TEST_MNEMONIC, { addressIndex: index })
 
-/** The five simulated demo accounts. */
 export const DEMO_ACCOUNTS: readonly DemoAccount[] = ROLES.map((role) => ({
   ...role,
   address: localAccount(role.index).address,
@@ -81,21 +74,18 @@ export function accountByAddress(address: Address): DemoAccount | undefined {
 
 let chainVerified = false
 
-/**
- * Asks the node for its chain ID and remembers whether it is the local
- * Hardhat chain. Signing is impossible until this has succeeded.
- */
 export async function verifyLocalChain(): Promise<number> {
-  chainVerified = false
-  const chainId = await publicClient.getChainId()
+  let chainId: number
+  try {
+    chainId = await publicClient.getChainId()
+  } catch (error) {
+    chainVerified = false
+    throw error
+  }
   chainVerified = chainId === LOCAL_CHAIN_ID
   return chainId
 }
 
-/**
- * A signing client for one demo account. Throws unless the node has been
- * verified to be the local Hardhat chain.
- */
 export function walletFor(index: number) {
   if (!chainVerified) {
     throw new Error(

@@ -1,7 +1,3 @@
-// The demonstration of specification Section 9: five steps, with the state
-// read from the contracts after each one and compared with the expected-
-// balances table. Used by demo.ts, preview.ts and test/Demo.ts.
-
 import {
   BaseError,
   ContractFunctionRevertedError,
@@ -31,7 +27,6 @@ const Outcome = { ReturnToSender: 0, Reopen: 1, ForfeitToOwner: 2 };
 
 const TOTAL_SUPPLY = 500;
 
-/** One row of the Section 9 table. Amounts are whole test tokens. */
 export interface Row {
   after: string;
   aWallet: number;
@@ -49,14 +44,6 @@ export interface Row {
 const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
-/**
- * The expected-balances table of specification Section 9.
- *
- * One correction: the specification's Step 3 row lists "6-10" under
- * "B holds", but pallet 6 is accepted by C in that step. The row's own
- * numbers (B locked 40, C holds 1-6) and its footnote give 7-10, which is
- * what is expected here. See docs/open-questions.md, Q17.
- */
 export const EXPECTED: Row[] = [
   { after: "Initial", aWallet: 100, bWallet: 200, bLocked: 0, cWallet: 200, cLocked: 0, contractTotal: 0, aHolds: range(1, 10), bHolds: [], cHolds: [], retired: [] },
   { after: "Step 1", aWallet: 100, bWallet: 100, bLocked: 100, cWallet: 200, cLocked: 0, contractTotal: 100, aHolds: [], bHolds: range(1, 10), cHolds: [], retired: [] },
@@ -68,7 +55,6 @@ export const EXPECTED: Row[] = [
 
 // ------------------------------------------------------------- Formatting
 
-/** Turns [1,2,3,5] into "1-3, 5". */
 function ranges(ids: number[]) {
   const parts: string[] = [];
   for (let i = 0; i < ids.length; ) {
@@ -117,7 +103,6 @@ export function formatTable(rows: Row[]): string {
 
 // ---------------------------------------------------------- Reading state
 
-/** Reads one table row from the contracts and checks the accounting invariants. */
 export async function readRow(ctx: DemoContext, after: string): Promise<Row> {
   const { token, escrow, supplierA, retailerB, warehouseC } = ctx;
   const A = addressOf(supplierA);
@@ -177,13 +162,9 @@ export async function readRow(ctx: DemoContext, after: string): Promise<Row> {
   return row;
 }
 
-/**
- * Throws unless the chain is in the freshly seeded state. The expected
- * table only holds from there, so the demo refuses to run otherwise.
- */
 export async function assertFreshState(ctx: DemoContext) {
   const { escrow } = ctx;
-  const hint = "Restart the node (`npm run node`) and run `npm run seed` first.";
+  const hint = "Run `npm run reset` in blockchain/ to return to the initial state.";
 
   const transfers = await escrow.read.transferCount();
   if (transfers !== 0n) {
@@ -201,11 +182,6 @@ export async function assertFreshState(ctx: DemoContext) {
 
 // ------------------------------------------------------------ The scenario
 
-/**
- * Runs the five steps of Section 9 and returns the six table rows read from
- * the contracts. Throws if a step fails, if a call that must revert does
- * not, or if any row differs from the expected table.
- */
 export async function runDemo(
   ctx: DemoContext,
   log: Log = console.log,
@@ -235,7 +211,6 @@ export async function runDemo(
     log(`  => ${after} matches the expected table`);
   }
 
-  /** Creates one transfer per pallet with a shared shipment ID. */
   async function dispatch(from: WalletClient, to: WalletClient, palletIds: number[], label: string) {
     const transferIds: bigint[] = [];
     for (const palletId of palletIds) {
@@ -260,7 +235,6 @@ export async function runDemo(
     ok(`${name(wallet)} approves ${amount} tokens`);
   }
 
-  /** Runs a call that must revert with the given error, and fails otherwise. */
   async function mustRevert(description: string, expectedError: string, call: () => Promise<unknown>) {
     let actual: string;
     try {
@@ -377,8 +351,7 @@ export async function runDemo(
   log("\nExpected balances after each step, read from the contracts:\n");
   log(formatTable(rows));
   log(
-    `\nAll ${rows.length} rows match the expected table of specification Section 9 ` +
-      `(Step 3 "B holds" corrected to 7-10, see docs/open-questions.md Q17). ` +
+    `\nAll ${rows.length} rows match the expected table. ` +
       `Wallets plus contract hold ${TOTAL_SUPPLY} tokens in every row. ` +
       `Pallets registered: ${PALLET_IDS.length}.`,
   );

@@ -1,7 +1,4 @@
 // Regenerates frontend/src/generated/abi.ts from the compiled contracts.
-// Needs no running node. Run from blockchain/ after changing a contract:
-//
-//   npm run abi
 
 import hre from "hardhat";
 

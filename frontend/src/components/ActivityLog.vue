@@ -27,6 +27,9 @@ const STATUS_TEXT = {
         <ul v-if="entry.lines.length > 0">
           <li v-for="line in entry.lines" :key="line">{{ line }}</li>
         </ul>
+        <ul v-if="entry.changes.length > 0" class="changes">
+          <li v-for="line in entry.changes" :key="line">{{ line }}</li>
+        </ul>
       </li>
     </ul>
   </section>

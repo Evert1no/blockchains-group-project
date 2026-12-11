@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Marks where a piece of data comes from (specification Section 7).
+// Marks where a piece of data comes from.
 const props = defineProps<{ kind: 'on-chain' | 'local' | 'simulated' }>()
 
 const LABELS = {

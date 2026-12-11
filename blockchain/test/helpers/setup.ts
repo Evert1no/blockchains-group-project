@@ -6,7 +6,6 @@ import { it } from "node:test";
 import { network } from "hardhat";
 import { getAddress, parseEther, stringToHex, zeroAddress } from "viem";
 
-/** Mirrors the Solidity enums; the order must match the contract. */
 export const PalletStatus = {
   AtOwner: 0,
   Held: 1,
@@ -30,22 +29,15 @@ export const Outcome = {
   ForfeitToOwner: 2,
 } as const;
 
-/** Whole test tokens to base units (18 decimals). */
 export const tokens = (amount: number) => parseEther(String(amount));
 
-/** A readable shipment label such as "S1", encoded as bytes32. */
 export const shipment = (label: string) => stringToHex(label, { size: 32 });
 
-/** Initial wallet balances from specification Section 2, in whole tokens. */
 export const INITIAL_BALANCES = { A: 100, B: 200, C: 200 } as const;
 export const TOTAL_SUPPLY = tokens(500);
 
 export const ALL_PALLETS = [1n, 2n, 3n, 4n, 5n, 6n, 7n, 8n, 9n, 10n];
 
-/**
- * Creates an in-process chain and returns the accounts, two fixtures and
- * helper functions. Call once per test file.
- */
 export async function setup() {
   const { viem, networkHelpers } = await network.create();
   const publicClient = await viem.getPublicClient();
@@ -59,10 +51,6 @@ export async function setup() {
   const B = addressOf(retailerB);
   const C = addressOf(warehouseC);
 
-  /**
-   * Token and escrow deployed, three organisations registered, the Resolver
-   * role granted and the initial balances minted. No pallets.
-   */
   async function deployed() {
     const token = await viem.deployContract("MockToken");
     const escrow = await viem.deployContract("CircularPackEscrow", [
@@ -84,7 +72,6 @@ export async function setup() {
     return { token, escrow };
   }
 
-  /** `deployed`, plus Supplier A has registered pallets 1-10. */
   async function seeded() {
     const contracts = await deployed();
     for (const palletId of ALL_PALLETS) {
@@ -97,7 +84,6 @@ export async function setup() {
 
   type Contracts = Awaited<ReturnType<typeof deployed>>;
 
-  /** Everything a failed transaction must leave untouched. */
   async function snapshot({ token, escrow }: Contracts) {
     const palletIds = await escrow.read.getPalletIds();
     const transferCount = await escrow.read.transferCount();
@@ -134,10 +120,6 @@ export async function setup() {
     };
   }
 
-  /**
-   * The accounting invariants. With no direct token sends to the contract,
-   * its balance must equal `totalLocked` exactly.
-   */
   async function assertInvariants(contracts: Contracts) {
     const state = await snapshot(contracts);
 
@@ -170,8 +152,6 @@ export async function setup() {
         `${label}: depositor and amount must be set together`,
       );
 
-      // A deposit is locked exactly when a non-owner is the custodian, and
-      // the custodian is always the depositor.
       if (pallet.custodian === pallet.owner) {
         assert.equal(pallet.depositAmount, 0n, `${label}: owner never has a deposit locked`);
       } else {
@@ -223,7 +203,6 @@ export async function setup() {
     }
   }
 
-  /** Asserts that a failing call left wallets, deposits, pallets, transfers and disputes untouched. */
   async function assertUnchanged(
     contracts: Contracts,
     action: () => Promise<void>,
@@ -233,10 +212,6 @@ export async function setup() {
     assert.deepEqual(await snapshot(contracts), before);
   }
 
-  /**
-   * Defines a test that starts from a fixture and checks the invariants when
-   * it ends, so that they hold after every scenario.
-   */
   function scenario(
     name: string,
     fixture: () => Promise<Contracts>,
@@ -252,7 +227,6 @@ export async function setup() {
     });
   }
 
-  /** Creates one transfer per pallet and returns the transfer IDs. */
   async function dispatch(
     { escrow }: Contracts,
     from: Wallet,
@@ -281,10 +255,6 @@ export async function setup() {
     });
   }
 
-  /**
-   * Dispatches pallets and has the receiver accept them all in one batch,
-   * approving exactly the deposit needed.
-   */
   async function deliver(
     contracts: Contracts,
     from: Wallet,

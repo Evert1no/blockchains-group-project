@@ -1,14 +1,3 @@
-// Runs the demonstration of specification Section 9 against the seeded
-// local node and prints the expected-balances table from live contract
-// reads. Exits with an error if any row differs. Run from blockchain/:
-//
-//   npm run node     (terminal 1, keep running)
-//   npm run seed     (terminal 2)
-//   npm run demo     (terminal 2)
-//
-// The demo needs the freshly seeded state. To repeat it, restart the node
-// and seed again.
-
 import { network } from "hardhat";
 
 import { readDeployment } from "./lib/files.js";
@@ -42,7 +31,7 @@ async function main() {
   const ctx = await attach(viem, deployment);
   await assertFreshState(ctx);
 
-  console.log("CircularPack Escrow demonstration (specification Section 9)");
+  console.log("CircularPack Escrow demonstration");
   console.log(`Escrow contract: ${ctx.escrow.address}`);
   await runDemo(ctx);
 }

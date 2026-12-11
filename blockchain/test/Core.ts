@@ -1,6 +1,3 @@
-// Contract tests for organisations, pallets, transfers, acceptance and
-// cancellation (specification Section 8, excluding the dispute scenarios).
-
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -124,7 +121,7 @@ describe("CircularPackEscrow core", async function () {
       assert.equal(await escrow.read.isOrganisation([addressOf(outsider)]), false);
     });
 
-    scenario("registering the same organisation twice: rejected (Q3)", deployed, async ({ escrow }) => {
+    scenario("registering the same organisation twice: rejected", deployed, async ({ escrow }) => {
       await revertWithCustomErrorWithArgs(
         escrow.write.registerOrganisation([B, "Retail B Ltd"]),
         escrow,
@@ -193,7 +190,7 @@ describe("CircularPackEscrow core", async function () {
       assert.deepEqual(await escrow.read.getPalletIds(), []);
     });
 
-    scenario("registering the same pallet twice: rejected (Q3)", seeded, async (contracts) => {
+    scenario("registering the same pallet twice: rejected", seeded, async (contracts) => {
       const { escrow } = contracts;
       await assertUnchanged(contracts, async () => {
         // Neither the owner nor another organisation can overwrite a pallet.
@@ -211,7 +208,7 @@ describe("CircularPackEscrow core", async function () {
       });
     });
 
-    scenario("pallet ID 0: rejected (Q5)", deployed, async ({ escrow }) => {
+    scenario("pallet ID 0: rejected", deployed, async ({ escrow }) => {
       await revertWithCustomError(
         escrow.write.registerPallet([0n], { account: supplierA.account }),
         escrow,
@@ -224,8 +221,6 @@ describe("CircularPackEscrow core", async function () {
       const pallet = await escrow.read.getPallet([4711n]);
       assert.equal(pallet.owner, B);
       assert.equal(pallet.custodian, B);
-      // This scenario gives B a pallet, so the "A owns everything" invariant
-      // does not apply; check the accounting directly.
       assert.equal(await escrow.read.totalLocked(), 0n);
     }, { skipInvariants: true });
   });
@@ -343,7 +338,7 @@ describe("CircularPackEscrow core", async function () {
       });
     });
 
-    scenario("zero shipment ID: rejected (Q8)", seeded, async (contracts) => {
+    scenario("zero shipment ID: rejected", seeded, async (contracts) => {
       const { escrow } = contracts;
       await assertUnchanged(contracts, async () => {
         await revertWithCustomError(
@@ -731,7 +726,7 @@ describe("CircularPackEscrow core", async function () {
       });
     });
 
-    scenario("empty batch: rejected (Q6)", seeded, async ({ escrow }) => {
+    scenario("empty batch: rejected", seeded, async ({ escrow }) => {
       await revertWithCustomError(
         escrow.write.acceptTransfers([[]], { account: retailerB.account }),
         escrow,
@@ -739,7 +734,7 @@ describe("CircularPackEscrow core", async function () {
       );
     });
 
-    scenario("repeated ID in a batch: whole batch reverts (Q6)", seeded, async (contracts) => {
+    scenario("repeated ID in a batch: whole batch reverts", seeded, async (contracts) => {
       const { escrow } = contracts;
       const [transferId] = await dispatch(contracts, supplierA, retailerB, [1n], "S1");
       await approve(contracts, retailerB, 20);

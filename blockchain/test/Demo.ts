@@ -1,7 +1,3 @@
-// Runs the Section 9 demonstration on an in-process chain, so that the demo
-// script's scenario and its expected-balances table are verified on every
-// test run. Also checks the ABI file committed for the frontend.
-
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -16,7 +12,7 @@ import {
 } from "../scripts/lib/scenario.js";
 import { deployAndSeed } from "../scripts/lib/setup.js";
 
-describe("Section 9 demonstration", async function () {
+describe("Demonstration", async function () {
   const { viem, networkHelpers } = await network.create();
 
   async function seeded() {
@@ -60,7 +56,7 @@ describe("Section 9 demonstration", async function () {
     await assert.rejects(runDemo(ctx, () => {}), /Initial: contract state differs/);
   });
 
-  it("the expected table prints as in the specification", function () {
+  it("the expected table prints with the right columns and rows", function () {
     const lines = formatTable(EXPECTED).split("\n");
     const cells = (line: string) => line.split("|").slice(1, -1).map((cell) => cell.trim());
 

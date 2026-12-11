@@ -8,6 +8,7 @@ import type {
 
 import { escrowAbi, tokenAbi } from '../generated/abi'
 import { publicClient, walletFor } from './chain'
+import { decodeRevert, describeError, type Revert } from './errors'
 import type { Deployment } from './deployment'
 
 type Writes<TAbi extends Abi> = ContractFunctionName<TAbi, 'nonpayable' | 'payable'>
@@ -17,14 +18,6 @@ type Args<TAbi extends Abi, TName extends Writes<TAbi>> = ContractFunctionArgs<
   TName
 >
 
-/**
- * Simulates, signs and sends one contract call with a demo account, then
- * waits for the receipt. Resolves only once the transaction is mined and
- * succeeded; a revert at any stage throws.
- *
- * The simulation runs first so that a call that would revert is reported
- * with its contract error and is never sent.
- */
 async function send(
   accountIndex: number,
   address: Address,
@@ -48,7 +41,6 @@ async function send(
   return receipt
 }
 
-/** Sends a call to the escrow contract. */
 export function escrowWrite<TName extends Writes<typeof escrowAbi>>(
   deployment: Deployment,
   accountIndex: number,
@@ -64,7 +56,6 @@ export function escrowWrite<TName extends Writes<typeof escrowAbi>>(
   )
 }
 
-/** Sends a call to the test token contract. */
 export function tokenWrite<TName extends Writes<typeof tokenAbi>>(
   deployment: Deployment,
   accountIndex: number,
@@ -78,4 +69,32 @@ export function tokenWrite<TName extends Writes<typeof tokenAbi>>(
     functionName,
     args as readonly unknown[],
   )
+}
+
+export type DirectCallResult =
+  | { rejected: true; revert: Revert | undefined; message: string }
+  | { rejected: false }
+
+export async function callDirectly(
+  deployment: Deployment,
+  from: Address,
+  contract: 'escrow' | 'token',
+  functionName: string,
+  args: readonly unknown[],
+): Promise<DirectCallResult> {
+  try {
+    await publicClient.simulateContract({
+      account: from,
+      address: contract === 'escrow' ? deployment.escrow : deployment.token,
+      abi: (contract === 'escrow' ? escrowAbi : tokenAbi) as Abi,
+      functionName,
+      args,
+    })
+    return { rejected: false }
+  } catch (error) {
+    const revert = decodeRevert(error)
+    // Anything that is not a contract refusal, such as an unreachable node, is a real failure.
+    if (revert === undefined) throw error
+    return { rejected: true, revert, message: describeError(error) }
+  }
 }

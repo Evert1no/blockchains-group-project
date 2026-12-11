@@ -11,18 +11,14 @@ export interface Organisation {
 }
 
 export interface AccountState {
-  /** Wallet balance of test tokens. */
   balance: bigint
-  /** Deposits the escrow contract holds for this account. */
   locked: bigint
-  /** How much the escrow contract may still pull from this account. */
   allowance: bigint
   isAdmin: boolean
   isResolver: boolean
   isOrganisation: boolean
 }
 
-/** Everything the screens show that comes from the chain, read at one block. */
 export interface ChainData {
   blockNumber: bigint
   depositAmount: bigint
@@ -32,21 +28,13 @@ export interface ChainData {
   pallets: Pallet[]
   transfers: Transfer[]
   disputes: Dispute[]
-  /** Keyed by the demo account's address. */
   accounts: Record<Address, AccountState>
 }
 
 const idsUpTo = (count: bigint) =>
   Array.from({ length: Number(count) }, (_, i) => BigInt(i + 1))
 
-/**
- * Reads the full state from the contracts. There is no backend or indexer:
- * lists are built from `getPalletIds`, `transferCount` and `disputeCount`.
- * All reads are pinned to one block so that the result is consistent.
- */
 export async function loadChainData(deployment: Deployment): Promise<ChainData> {
-  // viem caches the block number for a polling interval by default. Ask for
-  // a fresh one, or a refresh right after a transaction would show old state.
   const blockNumber = await publicClient.getBlockNumber({ cacheTime: 0 })
   const escrow = { address: deployment.escrow, abi: escrowAbi, blockNumber } as const
   const token = { address: deployment.token, abi: tokenAbi, blockNumber } as const

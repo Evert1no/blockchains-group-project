@@ -1,8 +1,5 @@
 import type { Address, Hex } from 'viem'
 
-// Mirrors the enums and structs in blockchain/contracts/CircularPackEscrow.sol.
-// The numeric values must stay in the same order as the Solidity enums.
-
 export const PalletStatus = {
   AtOwner: 0,
   Held: 1,

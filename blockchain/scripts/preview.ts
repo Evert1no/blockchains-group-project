@@ -1,8 +1,3 @@
-// The same demonstration as demo.ts, on a temporary in-process chain. It
-// needs no running node and leaves nothing behind. Run from blockchain/:
-//
-//   npx hardhat run scripts/preview.ts
-
 import { network } from "hardhat";
 
 import { runDemo } from "./lib/scenario.js";

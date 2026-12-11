@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { encodeErrorResult, parseEther, stringToHex, zeroHash } from 'viem'
 
 import { escrowAbi, tokenAbi } from '../generated/abi'
@@ -7,6 +7,8 @@ import {
   LOCAL_RPC_URL,
   accountByAddress,
   isLocalRpcUrl,
+  publicClient,
+  verifyLocalChain,
   walletFor,
 } from './chain'
 import { parseDeployment } from './deployment'
@@ -35,6 +37,50 @@ describe('local-chain guard', () => {
 
   it('refuses to create a signing client before the chain is verified', () => {
     expect(() => walletFor(1)).toThrow(/has not been verified/)
+  })
+})
+
+describe('repeated chain verification', () => {
+  it('allows signing once the node has answered with the local chain ID', async () => {
+    const node = vi.spyOn(publicClient, 'getChainId').mockResolvedValue(31337)
+    expect(await verifyLocalChain()).toBe(31337)
+    expect(walletFor(1).account.address).toBe('0x70997970C51812dc3A010C7d01b50e0d17dc79C8')
+    node.mockRestore()
+  })
+
+  it('keeps signing possible while a later check is still waiting for the node', async () => {
+    let answer: (chainId: number) => void = () => {}
+    const node = vi
+      .spyOn(publicClient, 'getChainId')
+      .mockResolvedValueOnce(31337)
+      .mockReturnValueOnce(new Promise<number>((resolve) => (answer = resolve)))
+
+    await verifyLocalChain()
+    const recheck = verifyLocalChain()
+    expect(() => walletFor(2)).not.toThrow()
+
+    answer(31337)
+    await recheck
+    expect(() => walletFor(2)).not.toThrow()
+    node.mockRestore()
+  })
+
+  it('stops signing when the node reports another chain or cannot be reached', async () => {
+    const node = vi.spyOn(publicClient, 'getChainId').mockResolvedValue(31337)
+    await verifyLocalChain()
+
+    node.mockResolvedValue(1)
+    expect(await verifyLocalChain()).toBe(1)
+    expect(() => walletFor(1)).toThrow(/has not been verified/)
+
+    node.mockResolvedValue(31337)
+    await verifyLocalChain()
+    expect(() => walletFor(1)).not.toThrow()
+
+    node.mockRejectedValue(new Error('connection refused'))
+    await expect(verifyLocalChain()).rejects.toThrow('connection refused')
+    expect(() => walletFor(1)).toThrow(/has not been verified/)
+    node.mockRestore()
   })
 })
 
@@ -162,7 +208,6 @@ describe('contract error messages', () => {
       'ERC20InvalidSender',
       'ERC20InvalidSpender',
       'OwnableInvalidOwner',
-      'OwnableUnauthorizedAccount',
     ])
     const missing = [...new Set(errorNames)].filter(
       (name) => !unused.has(name) && revertMessage({ name, args: [] }) === undefined,

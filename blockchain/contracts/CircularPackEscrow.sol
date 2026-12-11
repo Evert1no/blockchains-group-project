@@ -6,10 +6,6 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
-/// @title CircularPackEscrow
-/// @notice Tracks custody of reusable pallets between organisations and holds
-///         a token deposit while a pallet is held by a non-owner.
-/// @dev The interface is defined in docs/smart-contract-api.md.
 contract CircularPackEscrow is AccessControl, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -97,9 +93,6 @@ contract CircularPackEscrow is AccessControl, ReentrancyGuard {
         bytes32 shipmentId
     );
 
-    /// @param depositTaken 0 when the receiver is the pallet's owner.
-    /// @param refundedTo Zero address when there was no previous depositor.
-    /// @param refundPaid 0 when there was no previous depositor.
     event TransferAccepted(
         uint256 indexed transferId,
         uint256 indexed palletId,
@@ -242,8 +235,6 @@ contract CircularPackEscrow is AccessControl, ReentrancyGuard {
         emit PalletRegistered(palletId, msg.sender);
     }
 
-    /// @notice Creates a Pending transfer of a pallet to another organisation.
-    ///         Custody and tokens do not change until the receiver accepts.
     function createTransfer(
         uint256 palletId,
         address to,
@@ -304,10 +295,6 @@ contract CircularPackEscrow is AccessControl, ReentrancyGuard {
         emit TransferCancelled(transferId, transfer.palletId, msg.sender);
     }
 
-    /// @notice Opens a dispute on a Pending transfer addressed to the caller.
-    ///         The transfer and pallet become Disputed, which blocks accept and
-    ///         cancel and so freezes any deposit locked on the pallet.
-    /// @param evidenceHash Optional hash of off-chain evidence; zero if none.
     function openDispute(
         uint256 transferId,
         DisputeReason reason,
@@ -348,9 +335,6 @@ contract CircularPackEscrow is AccessControl, ReentrancyGuard {
 
     // ------------------------------------------------------ Dispute Resolver
 
-    /// @notice Resolves an Open dispute.
-    /// @param amountToOwner Used only with ForfeitToOwner: the part of the
-    ///        locked deposit paid to the pallet's owner. Must be 0 otherwise.
     function resolveDispute(
         uint256 disputeId,
         Outcome outcome,
@@ -460,8 +444,6 @@ contract CircularPackEscrow is AccessControl, ReentrancyGuard {
 
     // ------------------------------------------------------------- Internal
 
-    /// @dev The general escrow rule of specification Section 3.4. All state is
-    ///      updated before any token moves (checks-effects-interactions).
     function _accept(uint256 transferId) internal {
         Transfer storage transfer = _transfers[transferId];
         if (transfer.id == 0) revert TransferNotFound(transferId);
@@ -516,8 +498,6 @@ contract CircularPackEscrow is AccessControl, ReentrancyGuard {
         }
     }
 
-    /// @dev Clears a pallet's active transfer and returns it to its resting
-    ///      status: AtOwner when the owner is the custodian, otherwise Held.
     function _releasePallet(Pallet storage pallet) internal {
         delete activeTransferOf[pallet.id];
         pallet.status = pallet.custodian == pallet.owner

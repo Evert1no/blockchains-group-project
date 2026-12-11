@@ -1,6 +1,3 @@
-// Deployment and initial state shared by the seed script, the demo script,
-// the preview script and the demo test (specification Sections 2 and 9).
-
 import type {
   ContractReturnType,
   HardhatViemHelpers,
@@ -9,7 +6,6 @@ import type {
 } from "@nomicfoundation/hardhat-viem/types";
 import { getAddress, parseEther, type Address, type Hash } from "viem";
 
-/** Demo roles by Hardhat account index (specification Section 2). */
 export const ROLES = [
   { index: 0, key: "admin", name: "Admin", tokens: 0 },
   { index: 1, key: "supplierA", name: "Supplier A", tokens: 100 },
@@ -20,7 +16,6 @@ export const ROLES = [
 
 export const PALLET_IDS = [1n, 2n, 3n, 4n, 5n, 6n, 7n, 8n, 9n, 10n];
 
-/** The only chain the scripts may run against. */
 export const LOCAL_CHAIN_ID = 31337;
 
 export interface Actors {
@@ -47,7 +42,6 @@ export async function getActors(viem: HardhatViemHelpers): Promise<Actors> {
   return { publicClient, admin, supplierA, retailerB, warehouseC, resolver };
 }
 
-/** Waits until a transaction is mined and fails if it reverted. */
 export async function mined(publicClient: PublicClient, hash: Promise<Hash>) {
   const receipt = await publicClient.waitForTransactionReceipt({
     hash: await hash,
@@ -58,10 +52,6 @@ export async function mined(publicClient: PublicClient, hash: Promise<Hash>) {
   return receipt;
 }
 
-/**
- * Deploys both contracts and creates the initial state: three organisations,
- * the Resolver role, the initial balances and pallets 1-10 owned by Supplier A.
- */
 export async function deployAndSeed(
   viem: HardhatViemHelpers,
 ): Promise<DemoContext> {
@@ -115,7 +105,6 @@ export async function deployAndSeed(
   return { ...actors, token, escrow };
 }
 
-/** Connects to contracts that the seed script deployed earlier. */
 export async function attach(
   viem: HardhatViemHelpers,
   addresses: { token: Address; escrow: Address },

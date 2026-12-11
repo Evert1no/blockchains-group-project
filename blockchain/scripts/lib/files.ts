@@ -1,9 +1,4 @@
-// Files the seed script writes for the frontend (docs/open-questions.md, Q10).
-//
-//   frontend/src/generated/abi.ts   committed; lets the frontend build
-//                                   without a running chain
-//   frontend/public/deployment.json git-ignored; addresses of the current
-//                                   deployment, loaded by the frontend at start
+// Files the seed script writes for the frontend.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -22,10 +17,9 @@ export interface Deployment {
   chainId: number;
   token: Address;
   escrow: Address;
-  /** Block in which the seed script finished. */
   seededAtBlock: string;
-  /** Hash of that block. Identifies this chain instance and this seed run. */
   deploymentId: Hash;
+  snapshotId: string;
 }
 
 export function renderAbiFile(tokenAbi: Abi, escrowAbi: Abi): string {
@@ -50,7 +44,6 @@ export function writeAbiFile(tokenAbi: Abi, escrowAbi: Abi) {
   write(ABI_FILE, renderAbiFile(tokenAbi, escrowAbi));
 }
 
-/** The committed ABI file with line endings normalised, or undefined if missing. */
 export function readAbiFile(): string | undefined {
   try {
     return readFileSync(ABI_FILE, "utf8").replaceAll("\r\n", "\n");

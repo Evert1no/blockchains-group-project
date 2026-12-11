@@ -2,14 +2,13 @@ import { isAddress, isHash, type Address, type Hash } from 'viem'
 
 import { LOCAL_CHAIN_ID, publicClient, verifyLocalChain } from './chain'
 
-/** Written by `npm run seed` to public/deployment.json. */
 export interface Deployment {
   chainId: number
   token: Address
   escrow: Address
   seededAtBlock: string
-  /** Identifies this chain instance and seed run. Keys local browser storage. */
   deploymentId: Hash
+  snapshotId?: string
 }
 
 export type ConnectionState =
@@ -20,22 +19,22 @@ export type ConnectionState =
   | { status: 'stale-deployment' }
   | { status: 'ready'; deployment: Deployment }
 
-/** Validates the shape of deployment.json. Returns undefined if it is not usable. */
 export function parseDeployment(value: unknown): Deployment | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const { chainId, token, escrow, seededAtBlock, deploymentId } = value as Record<
-    string,
-    unknown
-  >
+  const { chainId, token, escrow, seededAtBlock, deploymentId, snapshotId } =
+    value as Record<string, unknown>
   if (chainId !== LOCAL_CHAIN_ID) return undefined
   if (typeof token !== 'string' || !isAddress(token)) return undefined
   if (typeof escrow !== 'string' || !isAddress(escrow)) return undefined
   if (typeof seededAtBlock !== 'string' || !/^\d+$/.test(seededAtBlock)) return undefined
   if (typeof deploymentId !== 'string' || !isHash(deploymentId)) return undefined
-  return { chainId, token, escrow, seededAtBlock, deploymentId }
+  const deployment: Deployment = { chainId, token, escrow, seededAtBlock, deploymentId }
+  if (typeof snapshotId === 'string' && /^0x[0-9a-f]+$/i.test(snapshotId)) {
+    deployment.snapshotId = snapshotId
+  }
+  return deployment
 }
 
-/** Fetches public/deployment.json. A missing file yields undefined. */
 export async function fetchDeploymentFile(): Promise<unknown> {
   try {
     const response = await fetch(`/deployment.json?t=${Date.now()}`, {
@@ -49,10 +48,6 @@ export async function fetchDeploymentFile(): Promise<unknown> {
   }
 }
 
-/**
- * Checks, in order: the node answers, it is the local Hardhat chain, a
- * deployment file exists, and that file belongs to the node running now.
- */
 export async function connect(
   loadFile: () => Promise<unknown> = fetchDeploymentFile,
 ): Promise<ConnectionState> {

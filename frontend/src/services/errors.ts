@@ -25,7 +25,6 @@ const who = (address: unknown) =>
 const tokens = (amount: unknown) =>
   typeof amount === 'bigint' ? formatTokens(amount) : String(amount)
 
-/** One sentence per contract error, in the user's terms. */
 const MESSAGES: Record<string, (args: readonly unknown[]) => string> = {
   // Escrow
   ZeroAddress: () => 'The zero address cannot be registered.',
@@ -62,14 +61,14 @@ const MESSAGES: Record<string, (args: readonly unknown[]) => string> = {
   ERC20InsufficientBalance: ([, balance, needed]) =>
     `The wallet holds ${tokens(balance)} but ${tokens(needed)} are needed for the deposit.`,
   ReentrancyGuardReentrantCall: () => 'The contract rejected a re-entrant call.',
+  OwnableUnauthorizedAccount: ([account]) =>
+    `${who(account)} did not deploy the token, so it cannot create tokens.`,
 }
 
-/** The sentence shown for a contract error, or undefined for an unknown one. */
 export function revertMessage(revert: Revert): string | undefined {
   return MESSAGES[revert.name]?.(revert.args)
 }
 
-/** Finds the contract error inside a viem error, decoding token errors too. */
 export function decodeRevert(error: unknown): Revert | undefined {
   if (!(error instanceof BaseError)) return undefined
   const reverted = error.walk((e) => e instanceof ContractFunctionRevertedError)
@@ -92,7 +91,6 @@ export function decodeRevert(error: unknown): Revert | undefined {
   return undefined
 }
 
-/** A message a user can act on, for any error thrown while reading or sending. */
 export function describeError(error: unknown): string {
   const revert = decodeRevert(error)
   if (revert !== undefined) {

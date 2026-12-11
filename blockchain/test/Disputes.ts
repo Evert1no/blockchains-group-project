@@ -1,6 +1,3 @@
-// Contract tests for disputes: missing and damaged pallets and the three
-// resolution outcomes (specification Sections 3.8, 3.9 and 8).
-
 import assert from "node:assert/strict";
 import { describe } from "node:test";
 
@@ -48,17 +45,12 @@ describe("CircularPackEscrow disputes", async function () {
 
   const EVIDENCE = keccak256(toHex("photo of pallet 7: two broken deck boards"));
 
-  /** Fixture: B holds all 10 pallets and has 100 tokens locked (demo Step 1). */
   async function allAtB() {
     const contracts = await seeded();
     await deliver(contracts, supplierA, retailerB, ALL_PALLETS, "S1");
     return contracts;
   }
 
-  /**
-   * B sends pallet 7 to C and C opens a dispute. B has 10 tokens locked on
-   * the pallet. Requires the `allAtB` fixture.
-   */
   async function disputeFromBToC(
     contracts: Contracts,
     reason: number = DisputeReason.Damaged,
@@ -70,10 +62,6 @@ describe("CircularPackEscrow disputes", async function () {
     return { transferId, disputeId: await contracts.escrow.read.disputeCount() };
   }
 
-  /**
-   * A (the owner) sends pallet 3 to B and B opens a Missing dispute. No
-   * deposit is locked on the pallet. Requires the `seeded` fixture.
-   */
   async function disputeFromAToB(contracts: Contracts) {
     const [transferId] = await dispatch(contracts, supplierA, retailerB, [3n], "S1");
     await contracts.escrow.write.openDispute(
@@ -160,8 +148,6 @@ describe("CircularPackEscrow disputes", async function () {
       assert.equal(await escrow.read.disputeCount(), 2n);
       assert.equal(await escrow.read.lockedBy([B]), tokens(80));
       assert.equal(await token.read.balanceOf([B]), tokens(120));
-      // The sender is the owner, so there is no deposit to freeze, and the
-      // contract does not create funds it does not hold.
       assert.equal(await escrow.read.totalLocked(), tokens(80));
       assert.equal(await token.read.balanceOf([A]), tokens(100));
 
@@ -368,7 +354,7 @@ describe("CircularPackEscrow disputes", async function () {
       });
     });
 
-    scenario("an amount with ReturnToSender or Reopen: rejected (Q16)", allAtB, async (contracts) => {
+    scenario("an amount with ReturnToSender or Reopen: rejected", allAtB, async (contracts) => {
       const { escrow } = contracts;
       const { disputeId } = await disputeFromBToC(contracts);
 
@@ -533,7 +519,7 @@ describe("CircularPackEscrow disputes", async function () {
       assert.equal(pallet.depositAmount, tokens(10));
     });
 
-    scenario("a reopened transfer can be disputed again (Q1)", allAtB, async (contracts) => {
+    scenario("a reopened transfer can be disputed again", allAtB, async (contracts) => {
       const { token, escrow } = contracts;
       const { transferId, disputeId: first } = await disputeFromBToC(contracts, DisputeReason.Missing);
       await resolve(contracts, first, Outcome.Reopen);
@@ -671,7 +657,7 @@ describe("CircularPackEscrow disputes", async function () {
       );
     });
 
-    scenario("no deposit locked: amount 0 retires the pallet and moves no tokens (Q2)", seeded, async (contracts) => {
+    scenario("no deposit locked: amount 0 retires the pallet and moves no tokens", seeded, async (contracts) => {
       const { escrow } = contracts;
       const { transferId, disputeId } = await disputeFromAToB(contracts);
       const before = await snapshot(contracts);
@@ -691,7 +677,7 @@ describe("CircularPackEscrow disputes", async function () {
       assert.equal(pallet.custodian, A);
     });
 
-    scenario("no deposit locked: any amount above 0 is rejected (Q2)", seeded, async (contracts) => {
+    scenario("no deposit locked: any amount above 0 is rejected", seeded, async (contracts) => {
       const { escrow } = contracts;
       const { disputeId } = await disputeFromAToB(contracts);
 
